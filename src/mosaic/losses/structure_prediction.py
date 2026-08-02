@@ -163,7 +163,13 @@ def interaction_prediction_score(
     # 2025: https://pmc.ncbi.nlm.nih.gov/articles/PMC11844409/
     d0 = 1.24 * (jnp.clip(n_residues, min=27) - 15) ** (1.0 / 3) - 1.8
 
-    tm_per_bin = 1.0 / (1 + jnp.square(bin_centers) / jnp.square(d0))
+    # d0 is (N, 1) and belongs to the scoring residue i, i.e. the row. Left to
+    # broadcast against probs (N, N, bins) it aligns on the trailing axes and
+    # becomes (1, N, bins), taking d0 from the partner j instead. That makes a
+    # contact worth more when the PARTNER has many confident contacts, rather
+    # than when the scoring residue does, which inverts the interface-size
+    # weighting eqn. (15) is there to provide.
+    tm_per_bin = 1.0 / (1 + jnp.square(bin_centers) / jnp.square(d0[:, :, None]))
     predicted_tm_term = jnp.sum(probs * tm_per_bin, axis=-1)
 
     normed_residue_mask = pair_mask / (1e-8 + n_residues)
